@@ -1,2 +1,10 @@
-**/.vs
-.gitattributes
+**/.env
+**/.env.local
+**/data/
+backend/bin/
+compute/target/
+web/node_modules/
+web/.next/
+web/out/
+*.exe
+.DS_Store
