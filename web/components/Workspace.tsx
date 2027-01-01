@@ -22,13 +22,13 @@ export function Workspace() {
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [orbit, setOrbit] = useState({ x: 0, y: 0 });
+  const [orbit, setOrbit] = useState({ x: 0, y: 0, n: 0 });
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string>("");
 
   useEffect(() => {
     setLocale(detectLocale());
-    const stored = sessionStorage.getItem(TOKEN_KEY);
+    const stored = sessionStorage.getItem(TOKEN_KEY) ?? "";
     if (stored) {
       setToken(stored);
     }
@@ -45,20 +45,8 @@ export function Workspace() {
     (async () => {
       try {
         const isReady = await fetchReady();
-        if (cancelled) {
-          return;
-        }
-        setReady(isReady);
-        const current = await fetchScene();
-        if (cancelled) {
-          return;
-        }
-        setScene(current);
-        if (current) {
-          setResolution(current.resolution);
-          setFrequency(current.frequency);
-          setPhase(current.phase);
-          setUpdatedAt(new Date().toLocaleString(locale === "zh-TW" ? "zh-TW" : "en"));
+        if (!cancelled) {
+          setReady(isReady);
         }
       } catch {
         if (!cancelled) {
@@ -70,7 +58,61 @@ export function Workspace() {
     return () => {
       cancelled = true;
     };
-  }, [locale, t.errorNetwork]);
+  }, [t.errorNetwork]);
+
+  useEffect(() => {
+    const stored = sessionStorage.getItem(TOKEN_KEY);
+    if (!stored) {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const current = await fetchScene(stored);
+        if (cancelled) {
+          return;
+        }
+        applyScene(current, locale);
+        setError(null);
+      } catch (err) {
+        if (!cancelled) {
+          setError(mapError(err, t));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [locale, t]);
+
+  function applyScene(current: Scene | null, nextLocale: Locale) {
+    setScene(current);
+    if (current) {
+      setResolution(current.resolution);
+      setFrequency(current.frequency);
+      setPhase(current.phase);
+      setUpdatedAt(new Date().toLocaleString(nextLocale === "zh-TW" ? "zh-TW" : "en"));
+    }
+  }
+
+  async function loadScene() {
+    if (!token) {
+      setError(t.errorAuth);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    sessionStorage.setItem(TOKEN_KEY, token);
+    try {
+      const current = await fetchScene(token);
+      applyScene(current, locale);
+      setReady(true);
+    } catch (err) {
+      setError(mapError(err, t));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -79,9 +121,8 @@ export function Workspace() {
     sessionStorage.setItem(TOKEN_KEY, token);
     try {
       const next = await computeScene(token, { resolution, frequency, phase });
-      setScene(next);
+      applyScene(next, locale);
       setReady(true);
-      setUpdatedAt(new Date().toLocaleString(locale === "zh-TW" ? "zh-TW" : "en"));
     } catch (err) {
       setError(mapError(err, t));
     } finally {
@@ -89,8 +130,20 @@ export function Workspace() {
     }
   }
 
+  function nudge(x: number, y: number) {
+    setOrbit((current) => ({ x, y, n: current.n + 1 }));
+  }
+
   const statusText =
-    ready === null ? t.status : ready ? (scene ? t.statusReady : t.statusEmpty) : t.statusDown;
+    ready === null
+      ? t.status
+      : !ready
+        ? t.statusDown
+        : !token
+          ? t.statusLocked
+          : scene
+            ? t.statusReady
+            : t.statusEmpty;
 
   return (
     <>
@@ -119,25 +172,31 @@ export function Workspace() {
           <section className="card" id="scene" aria-labelledby="scene-heading">
             <h2 id="scene-heading">{t.scene}</h2>
             <p className="help">{t.sceneHelp}</p>
-            <SceneCanvas scene={scene} paused={paused} orbit={orbit} label={t.scene} />
+            <SceneCanvas
+              scene={scene}
+              paused={paused}
+              orbit={orbit}
+              label={t.scene}
+              fallback={t.sceneFallback}
+            />
             <div className="toolbar">
-              <button type="button" onClick={() => setPaused((value) => !value)}>
+              <button type="button" aria-pressed={paused} onClick={() => setPaused((value) => !value)}>
                 {paused ? t.resume : t.pause}
               </button>
-              <button type="button" onClick={() => setOrbit({ x: -0.2, y: 0 })}>
+              <button type="button" onClick={() => nudge(-0.2, 0)}>
                 {t.orbitLeft}
               </button>
-              <button type="button" onClick={() => setOrbit({ x: 0.2, y: 0 })}>
+              <button type="button" onClick={() => nudge(0.2, 0)}>
                 {t.orbitRight}
               </button>
-              <button type="button" onClick={() => setOrbit({ x: 0, y: -0.15 })}>
+              <button type="button" onClick={() => nudge(0, -0.15)}>
                 {t.orbitUp}
               </button>
-              <button type="button" onClick={() => setOrbit({ x: 0, y: 0.15 })}>
+              <button type="button" onClick={() => nudge(0, 0.15)}>
                 {t.orbitDown}
               </button>
             </div>
-            <div className="stats">
+            <div className="stats" aria-live="polite">
               <div>
                 <span className="stat-label">{t.status}</span>
                 <span className={`stat-value ${ready ? "status-ok" : "status-bad"}`}>{statusText}</span>
@@ -166,6 +225,7 @@ export function Workspace() {
               <label>
                 {t.resolution}
                 <input
+                  id="resolution"
                   type="number"
                   min={4}
                   max={24}
@@ -178,6 +238,7 @@ export function Workspace() {
               <label>
                 {t.frequency}
                 <input
+                  id="frequency"
                   type="number"
                   min={0.1}
                   max={8}
@@ -190,6 +251,7 @@ export function Workspace() {
               <label>
                 {t.phase}
                 <input
+                  id="phase"
                   type="number"
                   step={0.05}
                   value={phase}
@@ -200,6 +262,7 @@ export function Workspace() {
               <label>
                 {t.token}
                 <input
+                  id="token"
                   type="password"
                   autoComplete="off"
                   value={token}
@@ -208,9 +271,14 @@ export function Workspace() {
                 />
               </label>
               <p className="help">{t.tokenHelp}</p>
-              <button className="primary" type="submit" disabled={busy}>
-                {busy ? t.computing : t.compute}
-              </button>
+              <div className="form-actions">
+                <button type="button" onClick={() => void loadScene()} disabled={busy}>
+                  {t.load}
+                </button>
+                <button className="primary" type="submit" disabled={busy}>
+                  {busy ? t.computing : t.compute}
+                </button>
+              </div>
             </form>
             {error ? (
               <div className="error" role="alert">

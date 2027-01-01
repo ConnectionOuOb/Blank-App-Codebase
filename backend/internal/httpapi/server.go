@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -26,12 +28,6 @@ type Server struct {
 	log     *slog.Logger
 	limit   *ipLimiter
 	origins map[string]struct{}
-}
-
-type computeRequest struct {
-	Resolution uint32  `json:"resolution"`
-	Frequency  float64 `json:"frequency"`
-	Phase      float64 `json:"phase"`
 }
 
 func New(cfg config.Config, store *scene.Store, client *compute.Client, logger *slog.Logger) *Server {
@@ -117,18 +113,23 @@ func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
 		"name":    "Blank-App-Codebase",
 		"locales": []string{"en", "zh-TW"},
 		"compute": map[string]any{
-			"resolutionMin": 4,
-			"resolutionMax": 24,
-			"frequencyMin":  0.1,
-			"frequencyMax":  8.0,
+			"resolutionMin": scene.MinResolution,
+			"resolutionMax": scene.MaxResolution,
+			"frequencyMin":  scene.MinFrequency,
+			"frequencyMax":  scene.MaxFrequency,
 		},
 	})
 }
 
 func (s *Server) handleGetScene(w http.ResponseWriter, r *http.Request) {
+	id := requestID(r)
+	if !auth.BearerOK(r, s.cfg.APIToken) {
+		writeError(w, http.StatusUnauthorized, "UNAUTHORIZED", "missing or invalid API token", id)
+		return
+	}
 	current, ok := s.store.Get()
 	if !ok {
-		writeError(w, http.StatusNotFound, "SCENE_EMPTY", "no scene has been computed yet", requestID(r))
+		writeError(w, http.StatusNotFound, "SCENE_EMPTY", "no scene has been computed yet", id)
 		return
 	}
 	writeJSON(w, http.StatusOK, current)
@@ -144,18 +145,37 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "UNAUTHORIZED", "missing or invalid API token", id)
 		return
 	}
+	if ct := r.Header.Get("Content-Type"); ct != "" && !strings.HasPrefix(strings.ToLower(ct), "application/json") {
+		writeError(w, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "Content-Type must be application/json", id)
+		return
+	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, s.cfg.MaxBodyBytes)
 	defer r.Body.Close()
 	payload, err := io.ReadAll(r.Body)
 	if err != nil {
-		writeError(w, http.StatusRequestEntityTooLarge, "BODY_TOO_LARGE", "request body exceeds 16 KiB", id)
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeError(w, http.StatusRequestEntityTooLarge, "BODY_TOO_LARGE", "request body exceeds 16 KiB", id)
+			return
+		}
+		writeError(w, http.StatusBadRequest, "INVALID_JSON", "body could not be read", id)
 		return
 	}
 
-	var in computeRequest
-	if err := json.Unmarshal(payload, &in); err != nil {
+	var in scene.FieldInput
+	dec := json.NewDecoder(bytes.NewReader(payload))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
 		writeError(w, http.StatusBadRequest, "INVALID_JSON", "body must be JSON with resolution, frequency, and phase", id)
+		return
+	}
+	if dec.More() {
+		writeError(w, http.StatusBadRequest, "INVALID_JSON", "body must contain a single JSON object", id)
+		return
+	}
+	if err := scene.ValidateInput(in); err != nil {
+		writeError(w, http.StatusBadRequest, "INVALID_COMPUTE_INPUT", "compute input is outside the allowed range", id)
 		return
 	}
 
@@ -232,10 +252,32 @@ func (l *ipLimiter) allow(ip string) bool {
 			kept = append(kept, ts)
 		}
 	}
+	if len(kept) == 0 {
+		delete(l.hits, ip)
+	}
 	if len(kept) >= l.max {
 		l.hits[ip] = kept
 		return false
 	}
 	l.hits[ip] = append(kept, now)
+	if len(l.hits) > 4096 {
+		l.evictLocked(cutoff)
+	}
 	return true
+}
+
+func (l *ipLimiter) evictLocked(cutoff time.Time) {
+	for ip, stamps := range l.hits {
+		alive := stamps[:0]
+		for _, ts := range stamps {
+			if ts.After(cutoff) {
+				alive = append(alive, ts)
+			}
+		}
+		if len(alive) == 0 {
+			delete(l.hits, ip)
+			continue
+		}
+		l.hits[ip] = alive
+	}
 }

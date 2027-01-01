@@ -18,7 +18,7 @@
   --space-6: 24px;
   --space-8: 32px;
   --radius: 12px;
-  --font-sans: var(--font-sans-loaded), "Noto Sans TC", sans-serif;
+  --font-sans: var(--font-sans-loaded), var(--font-noto-loaded), sans-serif;
   --font-mono: var(--font-mono-loaded), ui-monospace, monospace;
 }
 
@@ -121,6 +121,17 @@ p {
   height: 100%;
 }
 
+.scene-fallback {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+
+.scene-canvas:focus-within {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
 .stats,
 .toolbar,
 .form-grid {
@@ -193,6 +204,17 @@ button:disabled {
   margin-top: var(--space-4);
 }
 
+.form-actions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 480px) {
+  .form-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .status-ok {
   color: #86efac;
 }
@@ -211,6 +233,12 @@ button:disabled {
 
 .help {
   font-size: 0.875rem;
+}
+
+@media (max-width: 374px) {
+  .shell {
+    width: calc(100% - 16px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

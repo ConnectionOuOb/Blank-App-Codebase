@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fira_Code, Fira_Sans } from "next/font/google";
+import { Fira_Code, Fira_Sans, Noto_Sans_TC } from "next/font/google";
 import "./globals.css";
 
 const sans = Fira_Sans({
@@ -7,6 +7,13 @@ const sans = Fira_Sans({
   weight: ["400", "500", "600", "700"],
   display: "swap",
   variable: "--font-sans-loaded",
+});
+
+const noto = Noto_Sans_TC({
+  subsets: ["latin"],
+  weight: ["400", "500", "700"],
+  display: "swap",
+  variable: "--font-noto-loaded",
 });
 
 const mono = Fira_Code({
@@ -24,7 +31,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className={`${sans.variable} ${mono.variable}`}>{children}</body>
+      <body className={`${sans.variable} ${noto.variable} ${mono.variable}`}>{children}</body>
     </html>
   );
 }

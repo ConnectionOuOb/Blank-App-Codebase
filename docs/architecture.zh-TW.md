@@ -15,9 +15,9 @@
 
 ## 請求路徑
 
-1. 介面讀取 `GET /v1/scene`。
-2. 重新計算送出帶 bearer 權杖的 `POST /v1/compute`。
-3. Go 檢查 JSON 大小與權杖，再呼叫 Rust。
+1. 介面帶 bearer 權杖讀取 `GET /v1/scene`。
+2. 重新計算送出同一權杖的 `POST /v1/compute`。
+3. Go 檢查 JSON 大小、未知欄位、數值範圍與權杖，再呼叫 Rust。
 4. Rust 檢查解析度、頻率、相位，取樣三維純量場並回傳點。
 5. Go 寫入 `data/scene.json` 並回傳場景。
 6. three.js 繪製點。顏色對應數值。統計數字留在 HTML，方便不讀 canvas 的人。
@@ -36,3 +36,4 @@
 - 缺少 `APP_API_TOKEN` 或 `COMPUTE_TOKEN` 時行程拒絕啟動。
 - 運算服務中斷：`/readyz` 回 503。種子場景會略過並寫日誌。
 - 運算輸入不合法：400 與 `INVALID_COMPUTE_INPUT`。
+- 讀取場景缺少權杖：401。有效權杖載入前，畫布保持空白。

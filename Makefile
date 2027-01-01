@@ -16,7 +16,7 @@ web-build:
 
 test:
 	cd compute && cargo test --locked
-	cd backend && go test ./...
+	cd backend && go test -race ./...
 
 smoke:
 	./scripts/smoke.sh

@@ -43,7 +43,7 @@ jobs:
           cache-dependency-path: backend/go.mod
       - name: Test and build
         run: |
-          go test ./...
+          go test -race ./...
           go build -o /tmp/blank-api ./cmd/api
 
   web:
@@ -64,8 +64,8 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
         run: |
           npm ci
-          npm run build
           npm run typecheck
+          npm run build
 
   smoke:
     runs-on: ubuntu-latest
@@ -82,3 +82,5 @@ jobs:
           cache-dependency-path: backend/go.mod
       - name: Smoke path
         run: bash scripts/smoke.sh
+      - name: Traditional Chinese scan
+        run: python3 scripts/check-zh-tw.py

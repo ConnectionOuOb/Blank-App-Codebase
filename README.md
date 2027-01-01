@@ -22,9 +22,9 @@ Go API :8080  --loopback-->  Rust compute :8090
    data/scene.json
 ```
 
-`POST /v1/compute` requires `Authorization: Bearer $APP_API_TOKEN`.
+`GET /v1/scene` and `POST /v1/compute` require `Authorization: Bearer $APP_API_TOKEN`.
 The Go process calls Rust with `X-Compute-Token: $COMPUTE_TOKEN`.
-Rust binds only to loopback.
+The API and compute processes bind only to loopback.
 
 ## Requirements
 
@@ -41,7 +41,13 @@ set -a && source .env && set +a
 ./scripts/dev.sh
 ```
 
-Open http://127.0.0.1:3000 . Paste `APP_API_TOKEN` into the token field to recompute.
+Open http://127.0.0.1:3000. Paste `APP_API_TOKEN` into the token field, then load or recompute.
+
+Production UI:
+
+```bash
+cd web && npm ci && NEXT_PUBLIC_API_BASE=http://127.0.0.1:8080 npm run build && npm start
+```
 
 Manual start:
 
@@ -55,7 +61,7 @@ cd web && npm ci && NEXT_PUBLIC_API_BASE=http://127.0.0.1:8080 npm run dev
 
 ```bash
 cd compute && cargo test --locked
-cd backend && go test ./...
+cd backend && go test -race ./...
 cd web && npm ci && npm run typecheck && npm run build
 bash scripts/smoke.sh
 ```
@@ -67,7 +73,7 @@ bash scripts/smoke.sh
 | GET | `/healthz` | none | liveness |
 | GET | `/readyz` | none | compute reachable |
 | GET | `/v1/meta` | none | limits and locales |
-| GET | `/v1/scene` | none | last scene |
+| GET | `/v1/scene` | Bearer `APP_API_TOKEN` | last scene |
 | POST | `/v1/compute` | Bearer `APP_API_TOKEN` | new scene |
 
 Error body:
@@ -76,7 +82,7 @@ Error body:
 {"error":{"code":"UNAUTHORIZED","message":"missing or invalid API token","requestId":"..."}}
 ```
 
-Compute input: `resolution` 4..24, `frequency` 0.1..8.0, finite `phase`.
+Compute input: `resolution` 4..24, `frequency` 0.1..8.0, finite `phase`. Unknown JSON fields are rejected.
 
 ## Security
 

@@ -35,13 +35,22 @@ async function parseError(res: Response): Promise<ApiError> {
   return { code: "HTTP_ERROR", message: `HTTP ${res.status}` };
 }
 
+function authHeaders(token: string): HeadersInit {
+  return {
+    Authorization: `Bearer ${token}`,
+  };
+}
+
 export async function fetchReady(): Promise<boolean> {
   const res = await fetch(`${apiBase}/readyz`, { cache: "no-store" });
   return res.ok;
 }
 
-export async function fetchScene(): Promise<Scene | null> {
-  const res = await fetch(`${apiBase}/v1/scene`, { cache: "no-store" });
+export async function fetchScene(token: string): Promise<Scene | null> {
+  const res = await fetch(`${apiBase}/v1/scene`, {
+    cache: "no-store",
+    headers: authHeaders(token),
+  });
   if (res.status === 404) {
     return null;
   }
@@ -59,7 +68,7 @@ export async function computeScene(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+      ...authHeaders(token),
     },
     body: JSON.stringify(input),
   });

@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"strings"
 	"time"
@@ -35,10 +36,28 @@ func Load() (Config, error) {
 	if cfg.ComputeToken == "" {
 		return Config{}, fmt.Errorf("COMPUTE_TOKEN is required")
 	}
+	if err := requireLoopbackAddr(cfg.HTTPAddr); err != nil {
+		return Config{}, fmt.Errorf("HTTP_ADDR: %w", err)
+	}
 	if !strings.HasPrefix(cfg.ComputeURL, "http://127.0.0.1:") && !strings.HasPrefix(cfg.ComputeURL, "http://[::1]:") {
 		return Config{}, fmt.Errorf("COMPUTE_URL must target loopback HTTP")
 	}
 	return cfg, nil
+}
+
+func requireLoopbackAddr(addr string) error {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("must be host:port")
+	}
+	if port == "" {
+		return fmt.Errorf("port is required")
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || !ip.IsLoopback() {
+		return fmt.Errorf("must bind a loopback address")
+	}
+	return nil
 }
 
 func getenv(key, fallback string) string {

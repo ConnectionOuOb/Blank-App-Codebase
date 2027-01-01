@@ -7,12 +7,14 @@
   "statusReady": "API 就緒",
   "statusDown": "API 無法使用",
   "statusEmpty": "尚無場景",
+  "statusLocked": "需要權杖",
   "controls": "場參數",
   "resolution": "解析度",
   "frequency": "頻率",
   "phase": "相位",
   "token": "API 權杖",
-  "tokenHelp": "只存在此分頁。重新計算時需要。",
+  "tokenHelp": "只存在此分頁。載入與重新計算場景時需要。",
+  "load": "載入場景",
   "compute": "重新計算場",
   "computing": "計算中…",
   "pause": "暫停旋轉",
@@ -22,7 +24,8 @@
   "orbitUp": "向上環繞",
   "orbitDown": "向下環繞",
   "scene": "三維場",
-  "sceneHelp": "拖曳以環繞。無法拖曳時請使用按鈕。",
+  "sceneHelp": "拖曳以環繞。無法拖曳時請使用按鈕或方向鍵。",
+  "sceneFallback": "此瀏覽器無法啟動 WebGL。下方數值統計仍描述這個場。",
   "points": "點數",
   "valueRange": "數值範圍",
   "updated": "更新時間",
@@ -31,5 +34,5 @@
   "errorInput": "解析度、頻率或相位超出允許範圍。",
   "errorNetwork": "API 沒有回應。請確認 Go 伺服器正在 8080 埠執行。",
   "errorGeneric": "請求失敗。請重試，或用 request id 查看 API 日誌。",
-  "emptyHelp": "請先啟動運算服務與 API，再重新載入此頁。"
+  "emptyHelp": "請輸入 API 權杖，再載入或重新計算場景。"
 }

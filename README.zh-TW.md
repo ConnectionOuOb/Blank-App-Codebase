@@ -22,9 +22,9 @@ Go API :8080  --本機迴路-->  Rust compute :8090
    data/scene.json
 ```
 
-`POST /v1/compute` 需要 `Authorization: Bearer $APP_API_TOKEN`。
+`GET /v1/scene` 與 `POST /v1/compute` 需要 `Authorization: Bearer $APP_API_TOKEN`。
 Go 以 `X-Compute-Token: $COMPUTE_TOKEN` 呼叫 Rust。
-Rust 只綁定 loopback。
+API 與運算行程只綁定 loopback。
 
 ## 需求
 
@@ -41,7 +41,13 @@ set -a && source .env && set +a
 ./scripts/dev.sh
 ```
 
-開啟 http://127.0.0.1:3000 。若要重新計算，在權杖欄貼上 `APP_API_TOKEN`。
+開啟 http://127.0.0.1:3000 。在權杖欄貼上 `APP_API_TOKEN`，再載入或重新計算。
+
+正式介面：
+
+```bash
+cd web && npm ci && NEXT_PUBLIC_API_BASE=http://127.0.0.1:8080 npm run build && npm start
+```
 
 手動啟動：
 
@@ -55,7 +61,7 @@ cd web && npm ci && NEXT_PUBLIC_API_BASE=http://127.0.0.1:8080 npm run dev
 
 ```bash
 cd compute && cargo test --locked
-cd backend && go test ./...
+cd backend && go test -race ./...
 cd web && npm ci && npm run typecheck && npm run build
 bash scripts/smoke.sh
 ```
@@ -67,7 +73,7 @@ bash scripts/smoke.sh
 | GET | `/healthz` | 無 | 存活 |
 | GET | `/readyz` | 無 | 運算服務可連 |
 | GET | `/v1/meta` | 無 | 限制與語系 |
-| GET | `/v1/scene` | 無 | 最近一次場景 |
+| GET | `/v1/scene` | Bearer `APP_API_TOKEN` | 最近一次場景 |
 | POST | `/v1/compute` | Bearer `APP_API_TOKEN` | 新場景 |
 
 錯誤內容：
@@ -76,7 +82,7 @@ bash scripts/smoke.sh
 {"error":{"code":"UNAUTHORIZED","message":"missing or invalid API token","requestId":"..."}}
 ```
 
-運算輸入：`resolution` 為 4..24，`frequency` 為 0.1..8.0，`phase` 必須是有限數。
+運算輸入：`resolution` 為 4..24，`frequency` 為 0.1..8.0，`phase` 必須是有限數。未知 JSON 欄位會被拒絕。
 
 ## 安全
 

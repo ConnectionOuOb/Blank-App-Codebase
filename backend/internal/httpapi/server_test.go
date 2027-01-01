@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,6 +76,15 @@ func TestHealthAndAuthBoundary(t *testing.T) {
 		t.Fatalf("expected 401, got %d", unauth.StatusCode)
 	}
 
+	sceneUnauth, err := http.Get(srv.URL + "/v1/scene")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sceneUnauth.Body.Close()
+	if sceneUnauth.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected scene 401 without token, got %d", sceneUnauth.StatusCode)
+	}
+
 	req, _ = http.NewRequest(http.MethodPost, srv.URL+"/v1/compute", bytes.NewBufferString(`{"resolution":4,"frequency":1,"phase":0}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer api-secret")
@@ -88,7 +98,9 @@ func TestHealthAndAuthBoundary(t *testing.T) {
 		t.Fatalf("compute status %d body %s", ok.StatusCode, body)
 	}
 
-	sceneRes, err := http.Get(srv.URL + "/v1/scene")
+	sceneReq, _ := http.NewRequest(http.MethodGet, srv.URL+"/v1/scene", nil)
+	sceneReq.Header.Set("Authorization", "Bearer api-secret")
+	sceneRes, err := http.DefaultClient.Do(sceneReq)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,6 +110,50 @@ func TestHealthAndAuthBoundary(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "scene.json")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRejectsUnknownFieldsAndOutOfRangeInput(t *testing.T) {
+	dir := t.TempDir()
+	cfg := config.Config{
+		CORSOrigins:    []string{"http://localhost:3000"},
+		APIToken:       "api-secret",
+		ComputeURL:     "http://127.0.0.1:9",
+		ComputeToken:   "compute-secret",
+		ComputeTimeout: time.Second,
+		DataDir:        dir,
+		MaxBodyBytes:   16 << 10,
+	}
+	api := New(cfg, scene.NewStore(dir), compute.NewClient(cfg.ComputeURL, cfg.ComputeToken, cfg.ComputeTimeout), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	srv := httptest.NewServer(api.Handler())
+	defer srv.Close()
+
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/v1/compute", bytes.NewBufferString(`{"resolution":4,"frequency":1,"phase":0,"extra":true}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer api-secret")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("unknown field status %d", res.StatusCode)
+	}
+
+	req, _ = http.NewRequest(http.MethodPost, srv.URL+"/v1/compute", bytes.NewBufferString(`{"resolution":99,"frequency":1,"phase":0}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer api-secret")
+	res, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("out of range status %d", res.StatusCode)
+	}
+	body, _ := io.ReadAll(res.Body)
+	if !strings.Contains(string(body), "INVALID_COMPUTE_INPUT") {
+		t.Fatalf("expected INVALID_COMPUTE_INPUT, got %s", body)
 	}
 }
 

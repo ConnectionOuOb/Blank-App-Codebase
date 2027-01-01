@@ -63,6 +63,25 @@ if [[ "${UNAUTH_CODE}" != "401" ]]; then
   exit 1
 fi
 
+SCENE_UNAUTH="$(curl -sS -o /tmp/blank-scene-unauth.json -w '%{http_code}' \
+  "http://127.0.0.1:18080/v1/scene")"
+if [[ "${SCENE_UNAUTH}" != "401" ]]; then
+  echo "expected scene 401 without token, got ${SCENE_UNAUTH}"
+  cat /tmp/blank-scene-unauth.json
+  exit 1
+fi
+
+BAD_INPUT="$(curl -sS -o /tmp/blank-bad.json -w '%{http_code}' \
+  -X POST "http://127.0.0.1:18080/v1/compute" \
+  -H "Authorization: Bearer ${API_TOKEN_VALUE}" \
+  -H 'Content-Type: application/json' \
+  -d '{"resolution":99,"frequency":1.2,"phase":0.1}')"
+if [[ "${BAD_INPUT}" != "400" ]]; then
+  echo "expected 400 for resolution 99, got ${BAD_INPUT}"
+  cat /tmp/blank-bad.json
+  exit 1
+fi
+
 curl -fsS -X POST "http://127.0.0.1:18080/v1/compute" \
   -H "Authorization: Bearer ${API_TOKEN_VALUE}" \
   -H 'Content-Type: application/json' \
@@ -77,7 +96,8 @@ assert scene["value_min"]<=scene["value_max"]
 print("compute points", scene["point_count"], "range", scene["value_min"], scene["value_max"])
 PY
 
-SCENE_COUNT="$(curl -fsS "http://127.0.0.1:18080/v1/scene" | python3 -c 'import json,sys; print(json.load(sys.stdin)["point_count"])')"
+SCENE_COUNT="$(curl -fsS -H "Authorization: Bearer ${API_TOKEN_VALUE}" \
+  "http://127.0.0.1:18080/v1/scene" | python3 -c 'import json,sys; print(json.load(sys.stdin)["point_count"])')"
 if [[ "${SCENE_COUNT}" != "512" ]]; then
   echo "scene point_count ${SCENE_COUNT}"
   exit 1

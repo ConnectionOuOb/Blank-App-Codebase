@@ -15,9 +15,9 @@ A plain React SPA would work for one screen. Next.js is the default because this
 
 ## Request path
 
-1. The UI loads `GET /v1/scene`.
-2. Recompute sends `POST /v1/compute` with a bearer token.
-3. Go validates JSON size and token, then calls Rust.
+1. The UI loads `GET /v1/scene` with a bearer token.
+2. Recompute sends `POST /v1/compute` with the same token.
+3. Go validates JSON size, unknown fields, numeric bounds, and token, then calls Rust.
 4. Rust validates resolution, frequency, and phase, samples a 3D scalar field, returns points.
 5. Go stores `data/scene.json` and returns the scene.
 6. three.js draws the points. Color maps value. Stats stay in HTML for non-canvas readers.
@@ -36,3 +36,4 @@ Dropped: Flutter shells, Ledis stub, unrestricted file download, world-writable 
 - Missing `APP_API_TOKEN` or `COMPUTE_TOKEN` stops process start.
 - Compute down: `/readyz` is 503. Seed scene is skipped and logged.
 - Invalid compute input: 400 with `INVALID_COMPUTE_INPUT`.
+- Missing scene token: 401. The canvas stays empty until a valid token loads the scene.

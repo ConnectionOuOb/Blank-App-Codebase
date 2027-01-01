@@ -8,23 +8,25 @@
 
 ## 驗證與授權
 
-- `POST /v1/compute` 在 bearer 權杖不符時直接拒絕。
-- 權杖比對先做 SHA-256，再做常數時間比較。
-- Rust 運算需要 `X-Compute-Token`。運算埠只綁 loopback。
-- 此骨架的讀取路由是公開的。若場景含私有資料，上線前要補驗證。
+- `GET /v1/scene` 與 `POST /v1/compute` 在 bearer 權杖不符時直接拒絕。
+- 權杖比對先做 SHA-256，再做常數時間比較。長度不同也不會提早結束摘要比對。
+- Rust 運算需要 `X-Compute-Token`，並使用相同的先雜湊再比較。
+- `/healthz`、`/readyz`、`/v1/meta` 維持公開。
 
 ## HTTP
 
 - CORS 只允許 `CORS_ORIGINS` 列出的來源。API 不會反射任意 `Origin`。
-- 請求本文上限 16 KiB。
-- 運算 URL 必須是 loopback HTTP。不跟隨重新導向。
+- 請求本文上限 16 KiB。運算回應上限 8 MiB。
+- `HTTP_ADDR` 與 `COMPUTE_URL` 必須是 loopback。不跟隨重新導向。
 - 伺服器設有逾時與 `MaxHeaderBytes`。
 - JSON 錯誤不含堆疊。
+- 運算解析度上限為 24，單次最多取樣 13824 點。
 
 ## 注入與瀏覽器
 
 - API 解析 JSON，不會把輸入拼進 shell。
-- Next.js 設定 `X-Frame-Options`、`nosniff` 與 CSP。開發與目前執行期仍需要 `unsafe-eval`。
+- Next.js 設定 `X-Frame-Options`、`nosniff` 與 CSP。
+- 正式環境 CSP 不含 `unsafe-eval`。開發環境保留 `unsafe-eval`，因為 React 用 `eval` 重建除錯堆疊。
 
 ## 供應鏈
 

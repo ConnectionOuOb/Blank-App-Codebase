@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 pub const MIN_RESOLUTION: u32 = 4;
 pub const MAX_RESOLUTION: u32 = 24;
@@ -6,6 +7,7 @@ pub const MIN_FREQUENCY: f64 = 0.1;
 pub const MAX_FREQUENCY: f64 = 8.0;
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FieldRequest {
     pub resolution: u32,
     pub frequency: f64,
@@ -106,6 +108,19 @@ pub fn sample_field(req: &FieldRequest) -> Result<Scene, ComputeError> {
     })
 }
 
+pub fn token_matches(provided: &str, expected: &str) -> bool {
+    if expected.is_empty() {
+        return false;
+    }
+    let left = Sha256::digest(provided.as_bytes());
+    let right = Sha256::digest(expected.as_bytes());
+    let mut diff = 0u8;
+    for (a, b) in left.iter().zip(right.iter()) {
+        diff |= a ^ b;
+    }
+    diff == 0
+}
+
 fn field_value(x: f64, y: f64, z: f64, frequency: f64, phase: f64) -> f64 {
     let two_pi = std::f64::consts::TAU;
     (two_pi * frequency * x + phase).sin() * (two_pi * frequency * y).cos()
@@ -161,5 +176,13 @@ mod tests {
         req = sample_req();
         req.phase = f64::INFINITY;
         assert_eq!(sample_field(&req).unwrap_err(), ComputeError::PhaseNotFinite);
+    }
+
+    #[test]
+    fn token_compare_is_length_safe() {
+        assert!(token_matches("secret-token", "secret-token"));
+        assert!(!token_matches("secret-token", "secret-tokEn"));
+        assert!(!token_matches("short", "much-longer-token"));
+        assert!(!token_matches("anything", ""));
     }
 }

@@ -1,4 +1,4 @@
-use blank_compute::{sample_field, ComputeError, FieldRequest};
+use blank_compute::{sample_field, token_matches, ComputeError, FieldRequest};
 use serde::Serialize;
 use std::env;
 use std::io::Read;
@@ -74,18 +74,7 @@ fn token_ok(request: &Request, expected: &str) -> bool {
         .find(|header| header.field.equiv("X-Compute-Token"))
         .map(|header| header.value.as_str())
         .unwrap_or("");
-    constant_time_eq(provided.as_bytes(), expected.as_bytes())
-}
-
-fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
-    if left.len() != right.len() {
-        return false;
-    }
-    let mut diff = 0u8;
-    for (a, b) in left.iter().zip(right.iter()) {
-        diff |= a ^ b;
-    }
-    diff == 0
+    token_matches(provided, expected)
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(request: &mut Request) -> Result<T, String> {

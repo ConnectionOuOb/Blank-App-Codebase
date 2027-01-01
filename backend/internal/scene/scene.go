@@ -9,6 +9,13 @@ import (
 	"sync"
 )
 
+const (
+	MinResolution = 4
+	MaxResolution = 24
+	MinFrequency  = 0.1
+	MaxFrequency  = 8.0
+)
+
 type Point struct {
 	X     float64 `json:"x"`
 	Y     float64 `json:"y"`
@@ -26,8 +33,27 @@ type Scene struct {
 	Points     []Point `json:"points"`
 }
 
+type FieldInput struct {
+	Resolution uint32  `json:"resolution"`
+	Frequency  float64 `json:"frequency"`
+	Phase      float64 `json:"phase"`
+}
+
+func ValidateInput(in FieldInput) error {
+	if in.Resolution < MinResolution || in.Resolution > MaxResolution {
+		return fmt.Errorf("RESOLUTION_OUT_OF_RANGE")
+	}
+	if !finite(in.Frequency) || in.Frequency < MinFrequency || in.Frequency > MaxFrequency {
+		return fmt.Errorf("FREQUENCY_OUT_OF_RANGE")
+	}
+	if !finite(in.Phase) {
+		return fmt.Errorf("PHASE_NOT_FINITE")
+	}
+	return nil
+}
+
 func (s Scene) Validate() error {
-	if s.Resolution < 4 || s.Resolution > 24 {
+	if s.Resolution < MinResolution || s.Resolution > MaxResolution {
 		return fmt.Errorf("invalid resolution")
 	}
 	want := int(s.Resolution) * int(s.Resolution) * int(s.Resolution)
@@ -49,6 +75,14 @@ func finite(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0)
 }
 
+func cloneScene(src Scene) Scene {
+	out := src
+	if src.Points != nil {
+		out.Points = append([]Point(nil), src.Points...)
+	}
+	return out
+}
+
 type Store struct {
 	mu      sync.RWMutex
 	current *Scene
@@ -65,7 +99,7 @@ func (s *Store) Get() (Scene, bool) {
 	if s.current == nil {
 		return Scene{}, false
 	}
-	return *s.current, true
+	return cloneScene(*s.current), true
 }
 
 func (s *Store) Put(next Scene) error {
@@ -86,8 +120,8 @@ func (s *Store) Put(next Scene) error {
 	if err := os.Rename(tmp, s.path); err != nil {
 		return err
 	}
+	copied := cloneScene(next)
 	s.mu.Lock()
-	copied := next
 	s.current = &copied
 	s.mu.Unlock()
 	return nil
@@ -108,8 +142,9 @@ func (s *Store) Load() error {
 	if err := next.Validate(); err != nil {
 		return err
 	}
+	copied := cloneScene(next)
 	s.mu.Lock()
-	s.current = &next
+	s.current = &copied
 	s.mu.Unlock()
 	return nil
 }

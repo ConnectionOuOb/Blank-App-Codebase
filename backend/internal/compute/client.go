@@ -12,6 +12,8 @@ import (
 	"github.com/ConnectionOuOb/Blank-App-Codebase/backend/internal/scene"
 )
 
+const maxResponseBytes = 8 << 20
+
 type Client struct {
 	baseURL string
 	token   string
@@ -78,9 +80,12 @@ func (c *Client) Compute(ctx context.Context, in FieldRequest) (scene.Scene, err
 		return scene.Scene{}, err
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
 		return scene.Scene{}, err
+	}
+	if len(body) > maxResponseBytes {
+		return scene.Scene{}, fmt.Errorf("compute response exceeds %d bytes", maxResponseBytes)
 	}
 	if resp.StatusCode != http.StatusOK {
 		var remote remoteError

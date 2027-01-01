@@ -7,12 +7,14 @@
   "statusReady": "API ready",
   "statusDown": "API unavailable",
   "statusEmpty": "No scene yet",
+  "statusLocked": "Token required",
   "controls": "Field controls",
   "resolution": "Resolution",
   "frequency": "Frequency",
   "phase": "Phase",
   "token": "API token",
-  "tokenHelp": "Stored in this tab only. Required to recompute.",
+  "tokenHelp": "Stored in this tab only. Required to load and recompute the scene.",
+  "load": "Load scene",
   "compute": "Recompute field",
   "computing": "Computing…",
   "pause": "Pause rotation",
@@ -22,7 +24,8 @@
   "orbitUp": "Orbit up",
   "orbitDown": "Orbit down",
   "scene": "3D field",
-  "sceneHelp": "Drag to orbit. Use the buttons if you cannot drag.",
+  "sceneHelp": "Drag to orbit. Use the buttons or arrow keys if you cannot drag.",
+  "sceneFallback": "This browser could not start WebGL. The numeric stats below still describe the field.",
   "points": "Points",
   "valueRange": "Value range",
   "updated": "Updated",
@@ -31,5 +34,5 @@
   "errorInput": "Resolution, frequency, or phase is outside the allowed range.",
   "errorNetwork": "The API did not respond. Confirm the Go server is running on port 8080.",
   "errorGeneric": "The request failed. Retry, or check the API logs with the request id.",
-  "emptyHelp": "Start the compute service and API, then reload this page."
+  "emptyHelp": "Enter the API token, then load or recompute the scene."
 }
